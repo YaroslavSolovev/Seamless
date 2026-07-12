@@ -1,5 +1,5 @@
 import "../launcher-module/game-launcher.js";
-const button =
+const button = 
 document.getElementById(
     "launchGame"
 );
