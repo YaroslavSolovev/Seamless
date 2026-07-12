@@ -1,16 +1,49 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <title>Host Site</title>
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="
+        width=device-width,
+        initial-scale=1.0"
+    >
+    <title>Host Site demo</title>
+    <style>
+        body {
+            font-family:
+            Arial, sans-serif;
+            padding:40px;
+        }
+        button {
+            padding:
+            12px 24px;
+            font-size:
+            16px;
+            cursor:pointer;
+        }
+        .content {
+            max-width:600px;
+            line-height:1.5;
+        }
+    </style>
 </head>
 <body>
 <h1>Основной сайт</h1>
+<div class="content">
 <p>
-    Контент хост-страницы
+    Обычная страница клиента
+    Она не знает, как работает игра.
 </p>
-<button id="launch">
-    Запустить игру
-</button>
-<script type="module" src="./app.js"></script>
+<p>
+    Во время запуска внешний контент
+    будет полностью перекрывать страницу.
+</p>
+</div>
+<button id="launchGame">Запустить игру</button>
+<script
+type="module"
+src="./app.js">
+</script>
 </body>
 </html>
