@@ -103,7 +103,7 @@ class GameLauncher extends HTMLElement {
             inset:0;
             width:100%;
 
-            height:100%
+            height:100%;
 
             border:0;
             opacity:0;
@@ -158,7 +158,17 @@ class GameLauncher extends HTMLElement {
                 "iframe"
             );
         this.iframe.src =
-            this.getAttribute("src");
+            ;
+        this.iframe.addEventListener('load', () => {
+          this.send({
+            type: 'INIT',
+            payload: {
+              token: this.getAttribute('token') || '',
+              lang: this.getAttribute('lang') || 'en',
+              theme: this.getAttribute('theme') || 'light'
+            }
+          });
+        });    
         this.iframe.addEventListener(
             "error",
             ()=>{
@@ -296,8 +306,7 @@ class GameLauncher extends HTMLElement {
 
             overflow:
             document.body.style.overflow,
-            padding:
-            document.body.style.paddingRight
+            paddingRight: document.body.style.paddingRight
         };
         document.body.style.overflow =
             "hidden";
@@ -306,6 +315,7 @@ class GameLauncher extends HTMLElement {
         document.documentElement.style
             .overscrollBehavior =
             "none";
+        document.documentElement.style.touchAction = 'none';
         this.blockHandlers.wheel =
             e=>e.preventDefault();
         this.blockHandlers.touch =
@@ -342,14 +352,12 @@ class GameLauncher extends HTMLElement {
             this.oldBody?.overflow
             ||
             "";
-        document.body.style.paddingRight =
-            this.oldBody?.padding
-            ||
-            "";
+        document.body.style.paddingRight = this.oldBody?.paddingRight || "";
 
         document.documentElement.style
             .overscrollBehavior =
             "";
+        document.documentElement.style.touchAction = '';
         document.removeEventListener(
             "wheel",
             this.blockHandlers.wheel
