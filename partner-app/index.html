@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta
+name="viewport"
+content="width=device-width,initial-scale=1.0
+">
+<title>Partner Game</title>
+<style>
+html,
+body {
+    margin:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    font-family:
+    Arial, sans-serif;
+}
+.game {
+    width:100%;
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    background:
+    linear-gradient(
+        135deg,
+        #4facfe,
+        #00f2fe
+    );
+    color:white;
+}
+button {
+    margin-top:20px;
+    padding:
+    12px 30px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:16px;
+}
+.status {
+    margin-top:20px;
+    font-size:14px;
+}
+</style>
+</head>
+<body>
+<div class="game">
+<h1>Partner Mini Game</h1>
+<p>Внешнее приложение внутри iframe</p>
+<button id="exit">Выйти</button>
+<div class="status" id="status">Инициализация...</div>
+</div>
+<script
+src="./app.js">
+</script>
+</body>
+</html>
