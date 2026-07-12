@@ -1,0 +1,12 @@
+{
+  "name": "seamless-launcher",
+  "version": "1.0.0",
+  "description": "Универсальный модуль бесшовной интеграции внешнего контента",
+  "scripts": {
+    "host": "serve -l 3000",
+    "partner": "serve partner-app -l 3001"
+  },
+  "devDependencies": {
+    "serve": "^14.2.0"
+  }
+}
