@@ -1,5 +1,9 @@
 # Seamless
+
 Универсальный frontend-модуль для запуска внешнего веб-приложения внутри текущей страницы пользователя.
+
+![Запуск игры, выход на основной сайт и повторный запуск без перезагрузки](docs/demo/game-launch.gif)
+
 Пример использования:
 ```html
 <game-launcher src="https://partner-game.example.com"></game-launcher>
