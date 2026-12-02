@@ -1,441 +1,231 @@
 class GameLauncher extends HTMLElement {
+    #shadow;
+
     constructor() {
         super();
-        this.attachShadow({
-            mode: "closed"
-        });
-        this.shadow = this.shadowRoot;
-        this.state = "created";
+        this.#shadow = this.attachShadow({ mode: "closed" });
+        this.state = "idle";
+        this.handleMessage = this.handleMessage.bind(this);
+    }
+
+    connectedCallback() {
+        if (this.state !== "idle") return;
+
+        this.state = "loading";
+        this.session = new AbortController();
+        this.render();
+        this.lockPage();
+
+        const src = this.getAttribute("src");
+        let url;
+        try {
+            url = new URL(src);
+        } catch {
+            this.showError("Укажите полный URL приложения");
+            return;
+        }
+
+        if (!["http:", "https:"].includes(url.protocol) || url.origin === window.location.origin) {
+            this.showError("Приложению нужен HTTP(S)-адрес на другом origin");
+            return;
+        }
+
+        this.origin = url.origin;
+        const { signal } = this.session;
+        window.addEventListener("message", this.handleMessage, { signal });
+        this.loadTimer = setTimeout(() => this.showError("Приложение не отвечает"), 15000);
+
+        const iframe = document.createElement("iframe");
+        iframe.title = "Приложение партнёра";
+        iframe.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin");
+        iframe.addEventListener("load", () => {
+            this.send({
+                type: "INIT",
+                payload: {
+                    token: this.getAttribute("token") || "",
+                    lang: this.getAttribute("lang") || "en",
+                    theme: this.getAttribute("theme") || "light"
+                }
+            });
+        }, { signal });
+        iframe.addEventListener("error", () => this.showError("Ошибка загрузки приложения"), { signal });
+        iframe.src = url.href;
+        this.iframe = iframe;
+        this.overlay.append(iframe);
+    }
+
+    disconnectedCallback() {
+        if (this.state === "idle") return;
+
+        this.state = "idle";
+        clearTimeout(this.loadTimer);
+        this.session.abort();
+        this.#shadow.replaceChildren();
         this.iframe = null;
         this.overlay = null;
-        this.scrollPosition = 0;
-        this.origin = null;
-        this.loadTimer = null;
-        this.abortController =
-            new AbortController();
-        this.handleMessage =
-            this.handleMessage.bind(this);
-        this.blockHandlers = {};
+        this.unlockPage();
     }
-    connectedCallback() {
-        if (this.state !== "created") {
-            return;
-        }
-        this.state = "loading";
-        this.startSession();
-    }
-    disconnectedCallback() {
-        this.destroy();
-    }
-    startSession() {
-        const src =
-            this.getAttribute("src");
-        if (!src) {
-            console.error(
-                "game-launcher: src required"
-            );
-            return;
-        }
-        const url =
-            new URL(src);
-        this.origin =
-            url.origin;
-        this.lockPage();
-        this.render();
-        window.addEventListener(
-            "message",
-            this.handleMessage,
-            {
-                signal:
-                this.abortController.signal
-            }
-        );
-        this.startTimeout();
-    }
+
     render() {
-        this.shadow.innerHTML = `
-        <style>
-        :host {
-            position:fixed;
-            inset:0;
-            width:100vw;
-            height:100vh;
-
-            z-index:2147483647;
-
-            display:block;
-
-        }
-        .overlay {
-
-            position:absolute;
-
-            inset:0;
-
-            background:
-            rgba(245,245,245,.96);
-
-            display:flex;
-
-            align-items:center;
-
-            justify-content:center;
-        }
-        .loader {
-
-            width:48px;
-
-            height:48px;
-
-            border-radius:50%;
-
-            border:
-
-            5px solid #ddd;
-
-            border-top-color:#555;
-            animation:
-            spin .8s linear infinite;
-        }
-        iframe {
-            position:absolute;
-
-            inset:0;
-            width:100%;
-
-            height:100%;
-
-            border:0;
-            opacity:0;
-            visibility:hidden;
-
-            transition:
-            opacity .25s ease;
-        }
-        .error {
-
-            font-family:
-            sans-serif;
-
-            color:#444;
-
-            text-align:center;
-
-        }
-
-        @keyframes spin {
-
-            from {
-                transform:rotate(0);
-            }
-            to {
-                transform:rotate(360deg);
-            }
-
-        }
-
-
-        </style>
-
-        <div class="overlay">
-            <div class="loader"></div>
-            <iframe
-              sandbox="
-              allow-scripts
-              allow-forms
-              allow-same-origin
-              "
-            ></iframe>
-        </div>
-
-        `;
-        this.overlay =
-            this.shadow.querySelector(
-                ".overlay"
-            );
-        this.iframe =
-            this.shadow.querySelector(
-                "iframe"
-            );
-        this.iframe.src =
-            ;
-        this.iframe.addEventListener('load', () => {
-          this.send({
-            type: 'INIT',
-            payload: {
-              token: this.getAttribute('token') || '',
-              lang: this.getAttribute('lang') || 'en',
-              theme: this.getAttribute('theme') || 'light'
-            }
-          });
-        });    
-        this.iframe.addEventListener(
-            "error",
-            ()=>{
-                this.showError(
-                    "Ошибка загрузки приложения"
-                );
-            }
-        );
-
-    }
-
-    startTimeout() {
-        this.loadTimer =
-            setTimeout(()=>{
-                if(
-                    this.state === "loading"
-                ){
-
-                    this.showError(
-                        "Приложение не отвечает"
-                    );
-
+        this.#shadow.innerHTML = `
+            <style>
+                :host {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 2147483647;
+                    display: block;
                 }
-
-            },15000);
-
+                .overlay {
+                    position: absolute;
+                    inset: 0;
+                    display: grid;
+                    place-items: center;
+                    background: rgba(245, 245, 245, .96);
+                }
+                .loader {
+                    width: 48px;
+                    height: 48px;
+                    border: 5px solid #ddd;
+                    border-top-color: #555;
+                    border-radius: 50%;
+                    animation: spin .8s linear infinite;
+                }
+                iframe {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    border: 0;
+                    visibility: hidden;
+                    opacity: 0;
+                    transition: opacity .25s ease;
+                }
+                iframe.ready {
+                    visibility: visible;
+                    opacity: 1;
+                }
+                .error {
+                    padding: 20px;
+                    color: #444;
+                    font-family: sans-serif;
+                    text-align: center;
+                }
+                @keyframes spin {
+                    to { transform: rotate(360deg); }
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .loader { animation: none; }
+                    iframe { transition: none; }
+                }
+            </style>
+            <div class="overlay">
+                <div class="loader" role="status" aria-label="Загрузка приложения"></div>
+            </div>
+        `;
+        this.overlay = this.#shadow.querySelector(".overlay");
     }
 
     handleMessage(event) {
-        if (
-            event.source !==
-            this.iframe?.contentWindow
-        ) {
-            return;
-        }
-        if (
-            event.origin !==
-            this.origin
-        ) {
-            return;
-        }
-        const data =
-            event.data;
+        if (event.source !== this.iframe?.contentWindow || event.origin !== this.origin) return;
 
-        if(!data?.type){
-            return;
-        }
-
-        switch(data.type){
+        const data = event.data;
+        switch (data?.type) {
             case "GAME_READY":
                 this.onReady();
-            break;
+                break;
             case "GAME_CLOSE":
-                this.destroy();
                 this.remove();
-            break;
+                break;
             case "GAME_RESIZE":
-                this.resize(
-                    data.payload
-                );
-            break;
+                this.resize(data.payload);
+                break;
             case "GAME_ERROR":
-                this.showError(
-                    data.payload?.message
-                    ||
-                    "Ошибка игры"
-                );
-            break;
+                this.showError(data.payload?.message);
+                break;
         }
     }
-    onReady(){
-        clearTimeout(
-            this.loadTimer
-        );
-        this.state =
-            "ready";
-        const loader =
-            this.shadow.querySelector(
-                ".loader"
-            );
-        loader?.remove();
-        this.iframe.style.visibility =
-            "visible";
-        requestAnimationFrame(()=>{
-            this.iframe.style.opacity =
-                "1";
-        });
 
+    onReady() {
+        if (this.state !== "loading") return;
+
+        clearTimeout(this.loadTimer);
+        this.state = "ready";
+        this.#shadow.querySelector(".loader").remove();
+        this.iframe.classList.add("ready");
         this.iframe.focus();
-
-        this.send({
-
-            type:
-            "FOCUS_GRANTED"
-        });
+        this.send({ type: "FOCUS_GRANTED" });
     }
-    send(message){
-        if(
-            !this.iframe
-        ){
-            return;
-        }
-        this.iframe
-            .contentWindow
-            .postMessage(
-                message,
-                this.origin
-            );
+
+    send(message) {
+        this.iframe?.contentWindow?.postMessage(message, this.origin);
     }
-    resize(payload){
-        if(!payload){
-            return;
-        }
-        if(payload.width){
 
-            this.iframe.style.width =
-                payload.width+"px";
-
-        }
-
-        if(payload.height){
-
-            this.iframe.style.height =
-                payload.height+"px";
-        }
+    resize(payload) {
+        const { width, height } = payload ?? {};
+        if (Number.isFinite(width) && width > 0) this.iframe.style.width = `${width}px`;
+        if (Number.isFinite(height) && height > 0) this.iframe.style.height = `${height}px`;
     }
-    lockPage(){
-        this.scrollPosition =
-            window.scrollY;
-        const scrollbarWidth =
-            window.innerWidth -
-            document.documentElement
-            .clientWidth;
-        this.oldBody = {
 
-            overflow:
-            document.body.style.overflow,
-            paddingRight: document.body.style.paddingRight
+    lockPage() {
+        const { body, documentElement } = document;
+        this.pageState = {
+            overflow: body.style.overflow,
+            paddingRight: body.style.paddingRight,
+            overscrollBehavior: documentElement.style.overscrollBehavior,
+            touchAction: documentElement.style.touchAction,
+            scrollX: window.scrollX,
+            scrollY: window.scrollY,
+            focus: document.activeElement
         };
-        document.body.style.overflow =
-            "hidden";
-        document.body.style.paddingRight =
-            scrollbarWidth+"px";
-        document.documentElement.style
-            .overscrollBehavior =
-            "none";
-        document.documentElement.style.touchAction = 'none';
-        this.blockHandlers.wheel =
-            e=>e.preventDefault();
-        this.blockHandlers.touch =
-            e=>e.preventDefault();
-        this.blockHandlers.gesture =
-            e=>e.preventDefault();
-        document.addEventListener(
-            "wheel",
-            this.blockHandlers.wheel,
-            {
-                passive:false
-            }
-        );
-        document.addEventListener(
-            "touchmove",
-            this.blockHandlers.touch,
-            {
-                passive:false
-            }
-        );
 
-        document.addEventListener(
-            "gesturestart",
-            this.blockHandlers.gesture,
-            {
-                passive:false
-            }
-        );
-
-
-    }
-    unlockPage(){
-        document.body.style.overflow =
-            this.oldBody?.overflow
-            ||
-            "";
-        document.body.style.paddingRight = this.oldBody?.paddingRight || "";
-
-        document.documentElement.style
-            .overscrollBehavior =
-            "";
-        document.documentElement.style.touchAction = '';
-        document.removeEventListener(
-            "wheel",
-            this.blockHandlers.wheel
-        );
-        document.removeEventListener(
-            "touchmove",
-            this.blockHandlers.touch
-        );
-        document.removeEventListener(
-            "gesturestart",
-            this.blockHandlers.gesture
-        );
-        window.scrollTo(
-            0,
-            this.scrollPosition
-        );
-
-    }
-    showError(message){
-        this.state =
-            "error";
-        this.overlay.innerHTML = `
-
-        <div class="error">
-
-            <h3>
-            ${message}
-            </h3>
-
-            <button id="close">
-            Закрыть
-            </button>
-
-        </div>
-
-        `;
-        this.shadow
-            .querySelector("#close")
-            .onclick =
-            ()=>{
-
-                this.destroy();
-                this.remove();
-
-            };
-    }
-    destroy(){
-        if(
-            this.state ===
-            "destroyed"
-        ){
-            return;
+        const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+        if (scrollbarWidth > 0) {
+            const padding = getComputedStyle(body).paddingRight;
+            body.style.paddingRight = `calc(${padding} + ${scrollbarWidth}px)`;
         }
-        this.state =
-            "destroyed";
-        clearTimeout(
-            this.loadTimer
-        );
-        this.abortController
-            .abort();
-        this.unlockPage();
-        if(this.iframe){
-            this.iframe.src =
-                "about:blank";
-            this.iframe.remove();
+        body.style.overflow = "hidden";
+        documentElement.style.overscrollBehavior = "none";
+        documentElement.style.touchAction = "none";
 
-        }
-        this.shadow.innerHTML =
-            "";
-        this.iframe =
-            null;
-        this.overlay =
-            null;
+        const preventScroll = event => event.preventDefault();
+        const options = { passive: false, signal: this.session.signal };
+        document.addEventListener("wheel", preventScroll, options);
+        document.addEventListener("touchmove", preventScroll, options);
+        document.addEventListener("gesturestart", preventScroll, options);
     }
 
+    unlockPage() {
+        const state = this.pageState;
+        const { body, documentElement } = document;
+        body.style.overflow = state.overflow;
+        body.style.paddingRight = state.paddingRight;
+        documentElement.style.overscrollBehavior = state.overscrollBehavior;
+        documentElement.style.touchAction = state.touchAction;
+        window.scrollTo({ left: state.scrollX, top: state.scrollY, behavior: "instant" });
+        if (state.focus?.isConnected) state.focus.focus({ preventScroll: true });
+        this.pageState = null;
+    }
 
+    showError(message) {
+        if (this.state === "error") return;
+
+        this.state = "error";
+        clearTimeout(this.loadTimer);
+        this.iframe = null;
+
+        const content = document.createElement("div");
+        content.className = "error";
+        const heading = document.createElement("h3");
+        heading.textContent = typeof message === "string" && message ? message : "Ошибка игры";
+        const close = document.createElement("button");
+        close.type = "button";
+        close.textContent = "Закрыть";
+        close.addEventListener("click", () => this.remove(), { signal: this.session.signal });
+
+        content.append(heading, close);
+        this.overlay.replaceChildren(content);
+        close.focus();
+    }
 }
-customElements.define(
-    "game-launcher",
-    GameLauncher
-);
+
+customElements.define("game-launcher", GameLauncher);
